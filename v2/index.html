@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="3D Spectrogram Visualizer — Real-time audio analysis with interactive 3D rendering, multiple themes, and geometry modes.">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <title>3D Spectrogram</title>
+</head>
+<body>
+  <canvas id="spectrogram"></canvas>
+  <canvas id="legend"></canvas>
+  <div id="iosButton"></div>
+
+  <!-- Record Modal -->
+  <div id="record" class="music-box__modal">
+    <div class="music-box__modal__message">
+      <div class="music-box__modal__record-rings"></div>
+      <div class="music-box__modal__record-rings"></div>
+      <div class="music-box__modal__icon icon-mic"></div>
+    </div>
+  </div>
+
+  <!-- Draw Modal -->
+  <div id="drawAnywhere" class="music-box__modal">
+    <div class="music-box__modal__message">
+      <div class="music-box__hand-animation-sprite"></div>
+    </div>
+  </div>
+
+  <!-- Loading Modal -->
+  <div id="loadingSound" class="music-box__modal">
+    <div class="music-box__modal__message">
+      <div id="loadingMessage" class="music-box__modal__message__text">Flute</div>
+      <svg class="spinner" width="55px" height="55px" viewBox="0 0 66 66" xmlns="http://www.w3.org/2000/svg">
+        <circle class="circle" fill="none" stroke-width="3" stroke-linecap="round" cx="33" cy="33" r="30"></circle>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Top Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar__section toolbar__views">
+      <button class="toolbar__btn toolbar__btn--active" data-view="free" title="Free Camera">
+        <span class="material-icons" translate="no">3d_rotation</span>
+        <span>3D</span>
+      </button>
+      <button class="toolbar__btn" data-view="follow" title="Follow Camera">
+        <span class="material-icons" translate="no">videocam</span>
+        <span>Follow</span>
+      </button>
+      <button class="toolbar__btn" data-view="top" title="Top View">
+        <span class="material-icons" translate="no">vertical_align_top</span>
+        <span>Top</span>
+      </button>
+      <button class="toolbar__btn" data-view="front" title="Front View">
+        <span class="material-icons" translate="no">view_column</span>
+        <span>Front</span>
+      </button>
+      <button class="toolbar__btn" data-view="left" title="Left View">
+        <span class="material-icons" translate="no">flip</span>
+        <span>Left</span>
+      </button>
+      <button class="toolbar__btn" data-view="right" title="Right View">
+        <span class="material-icons" translate="no">flip</span>
+        <span>Right</span>
+      </button>
+      <button class="toolbar__btn" data-view="axo" title="Axonometric">
+        <span class="material-icons" translate="no">architecture</span>
+        <span>Axo</span>
+      </button>
+    </div>
+
+    <div class="toolbar__section toolbar__actions">
+      <button id="screenshotObj" class="toolbar__btn toolbar__btn--action" title="Take Screenshot">
+        <span class="material-icons" translate="no">photo_camera</span>
+      </button>
+      <button id="playbackCtrl" class="toolbar__btn toolbar__btn--action" title="Play/Pause">
+        <span class="material-icons" translate="no">pause</span>
+      </button>
+      <button id="settingsToggle" class="toolbar__btn toolbar__btn--action" title="Settings">
+        <span class="material-icons" translate="no">settings</span>
+      </button>
+      <button id="instantProcess" class="toolbar__btn toolbar__btn--action" title="Instant Generation" style="display:none">
+        <span class="material-icons" translate="no">speed</span>
+        <span class="btn-text">Instant</span>
+      </button>
+      <label class="toolbar__btn toolbar__btn--upload" for="audioUpload" title="Upload Audio File">
+        <span class="material-icons" translate="no">audio_file</span>
+        <span class="btn-text">Upload</span>
+        <input id="audioUpload" type="file" accept="audio/*" style="display:none">
+      </label>
+      <button id="downloadOBJ" class="toolbar__btn toolbar__btn--export" title="Download 3D Object (.OBJ)">
+        <span class="material-icons" translate="no">download</span>
+        <span class="btn-text">.OBJ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div id="settingsPanel" class="settings-panel" style="display:none;">
+    <div class="settings-panel__header">
+      <h3>View Settings</h3>
+      <button id="closeSettings" class="settings-panel__close" title="Close">
+        <span class="material-icons" translate="no">close</span>
+      </button>
+    </div>
+    <div class="settings-panel__content">
+      <div class="settings-group">
+        <label>Theme</label>
+        <select id="themeSelect" class="settings-select">
+          <option value="neon">Neon (Default)</option>
+          <option value="cyberpunk">Cyberpunk</option>
+          <option value="magma">Magma</option>
+          <option value="ice">Ice</option>
+          <option value="mono">Monochrome</option>
+        </select>
+      </div>
+      <div class="settings-group">
+        <label>Geometry / Symmetry</label>
+        <select id="symSelect" class="settings-select">
+          <option value="linear">Normal (Linear)</option>
+          <option value="mirrored">Mirrored</option>
+          <option value="cylinder">Cylinder (Tunnel)</option>
+          <option value="spiral">Spiral (Disc)</option>
+        </select>
+      </div>
+      <div class="settings-group">
+        <label>Amplitude Sensitivity (<span id="sensValue">1.0x</span>)</label>
+        <input id="sensSlider" class="settings-slider" type="range" min="0.1" max="5.0" step="0.1" value="1.0">
+      </div>
+      <div class="settings-group">
+        <label>Frequency Crop (<span id="freqMinVal">0</span>% - <span id="freqMaxVal">100</span>%)</label>
+        <div class="range-sliders">
+          <input id="freqMinSlider" class="settings-slider" type="range" min="0" max="99" step="1" value="0" title="Low Cut">
+          <input id="freqMaxSlider" class="settings-slider" type="range" min="1" max="100" step="1" value="100" title="High Cut">
+        </div>
+      </div>
+      <div class="settings-group settings-presets">
+        <label>Quick Presets</label>
+        <div class="presets-wrap">
+          <button class="preset-btn" data-preset="default">Default</button>
+          <button class="preset-btn" data-preset="bass">Sub-Bass</button>
+          <button class="preset-btn" data-preset="highs">Highs</button>
+          <button class="preset-btn" data-preset="extreme">Extreme</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Progress Overlay -->
+  <div id="batchProgress" class="batch-progress">
+    <div class="batch-progress__bar"></div>
+    <div class="batch-progress__text">Processing Spectral Data...</div>
+  </div>
+
+  <!-- Waveform Audio Editor Panel (wavesurfer.js) -->
+  <div id="waveformPanel" class="waveform-panel">
+    <div class="waveform-panel__toolbar">
+      <div class="waveform-panel__info">
+        <span class="material-icons" translate="no">audio_file</span>
+        <span id="waveTitle" class="waveform-panel__title">No audio</span>
+      </div>
+      <div class="waveform-panel__times">
+        <span class="waveform-panel__time-label">Selection</span>
+        <span id="waveSelStart" class="waveform-panel__timecode">0:00.0</span>
+        <span class="waveform-panel__separator">→</span>
+        <span id="waveSelEnd" class="waveform-panel__timecode">0:00.0</span>
+        <span class="waveform-panel__sel-dur">
+          <span class="material-icons" style="font-size:1.2rem" translate="no">timer</span>
+          <span id="waveSelDuration">0:00.0</span>
+        </span>
+        <span class="waveform-panel__divider"></span>
+        <span class="waveform-panel__time-label">Total</span>
+        <span id="waveDuration" class="waveform-panel__timecode waveform-panel__timecode--dim">0:00</span>
+        <span class="waveform-panel__divider"></span>
+        <span class="waveform-panel__time-label">Now</span>
+        <span id="waveCurrentTime" class="waveform-panel__timecode waveform-panel__timecode--now">0:00.0</span>
+      </div>
+      <div class="waveform-panel__actions">
+        <button id="wavePlayBtn" class="waveform-panel__btn waveform-panel__btn--play" title="Play selection">
+          <span class="material-icons" translate="no">play_arrow</span>
+        </button>
+        <div class="waveform-panel__zoom">
+          <span class="material-icons" style="font-size:1.3rem;color:rgba(255,255,255,0.4)" translate="no">zoom_in</span>
+          <input id="waveZoomSlider" type="range" min="10" max="500" value="50" class="waveform-panel__zoom-slider" title="Zoom">
+        </div>
+        <button id="waveRenderBtn" class="waveform-panel__btn" title="Render selection to 3D">
+          <span class="material-icons" translate="no">speed</span>
+          <span>Render 3D</span>
+        </button>
+        <button id="waveCloseBtn" class="waveform-panel__btn waveform-panel__btn--close" title="Close timeline">
+          <span class="material-icons" translate="no">close</span>
+        </button>
+      </div>
+    </div>
+    <div class="waveform-panel__editor">
+      <div id="waveformTimeline" class="waveform-panel__timeline"></div>
+      <div id="waveformContainer" class="waveform-panel__wavesurfer"></div>
+    </div>
+  </div>
+
+  <!-- Instructions -->
+  <div id="instructions3D" class="music-box__instructions">
+    <p>WASD: move · Drag: look · Scroll: zoom · Space/Shift: fly</p>
+  </div>
+
+  <!-- Instrument Buttons -->
+  <div class="music-box__buttons">
+    <div class="music-box__buttons__toggle" title="Toggle Instruments">
+      <span class="material-icons" translate="no">expand_more</span>
+    </div>
+    <div class="music-box__buttons__button" data-mic data-name="mic">
+      <span class="material-icons" translate="no">mic</span>
+    </div>
+    <div class="music-box__buttons__button" data-draw data-name="draw">
+      <span class="material-icons" translate="no">gesture</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Flute" data-src="snd/160210_flute_new_cmajor_scale.mp3">
+      <span class="material-icons" translate="no">music_note</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Harp" data-src="snd/160211_spectrogram_harp_new.mp3">
+      <span class="material-icons" translate="no">music_video</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Whistling" data-src="snd/160113_whistling.mp3">
+      <span class="material-icons" translate="no">face</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Trombone" data-src="snd/160113_trombone.mp3">
+      <span class="material-icons" translate="no">surround_sound</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Drum Machine" data-src="snd/160113_808_loop.mp3">
+      <span class="material-icons" translate="no">grid_on</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Birds" data-src="snd/160113_birds.mp3">
+      <span class="material-icons" translate="no">flutter_dash</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Modem" data-src="snd/160113_modem.mp3">
+      <span class="material-icons" translate="no">computer</span>
+    </div>
+    <div class="music-box__buttons__button" data-name="Wine Glass" data-src="snd/160113_wine_glass.mp3">
+      <span class="material-icons" translate="no">liquor</span>
+    </div>
+  </div>
+
+  <!-- File Drop Overlay -->
+  <div id="fileDrop">
+    <div class="file-overlay">
+      <div class="file-overlay-description"></div>
+    </div>
+  </div>
+
+  <!-- Vite module entry point -->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
